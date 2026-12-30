@@ -1,10 +1,9 @@
 name: Cloudflare Pages CI/CD
 
-# Automatically provisions (if missing) and deploys the static Tetris app to
-# two isolated Cloudflare Pages projects on every commit to main (and deploys
-# preview builds to test on pull requests):
-#   - simple-tetris-test (GitHub Environment: test)
-#   - simple-tetris-prod (GitHub Environment: prod)
+# Infrastructure (the two Cloudflare Pages projects, simple-tetris-test and
+# simple-tetris-prod) is provisioned manually via `wrangler pages project create`,
+# run locally under your own `wrangler login`. This pipeline uploads site
+# content on every commit using environment-scoped Cloudflare API tokens.
 
 on:
   push:
@@ -44,37 +43,6 @@ jobs:
             echo "name=main" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Ensure Cloudflare Pages project exists (test)
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          PROJECT_NAME: simple-tetris-test
-        run: |
-          STATUS=$(curl -s -o /tmp/cf_get.json -w "%{http_code}" \
-            -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
-            "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/pages/projects/${PROJECT_NAME}")
-          if [ "$STATUS" = "200" ]; then
-            echo "Cloudflare Pages project '${PROJECT_NAME}' already exists."
-          elif [ "$STATUS" = "404" ]; then
-            echo "Creating Cloudflare Pages project '${PROJECT_NAME}'..."
-            CREATE_STATUS=$(curl -s -o /tmp/cf_create.json -w "%{http_code}" \
-              -X POST \
-              -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
-              -H "Content-Type: application/json" \
-              -d "{\"name\":\"${PROJECT_NAME}\",\"production_branch\":\"main\"}" \
-              "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/pages/projects")
-            if [ "$CREATE_STATUS" != "200" ]; then
-              echo "Failed to create project (HTTP $CREATE_STATUS):"
-              cat /tmp/cf_create.json
-              exit 1
-            fi
-            echo "Created '${PROJECT_NAME}'."
-          else
-            echo "Unexpected response checking project (HTTP $STATUS):"
-            cat /tmp/cf_get.json
-            exit 1
-          fi
-
       - name: Deploy to Cloudflare Pages (test)
         id: deploy
         uses: cloudflare/wrangler-action@v3
@@ -98,37 +66,6 @@ jobs:
         run: |
           mkdir -p dist
           cp index.html dist/
-
-      - name: Ensure Cloudflare Pages project exists (prod)
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          PROJECT_NAME: simple-tetris-prod
-        run: |
-          STATUS=$(curl -s -o /tmp/cf_get.json -w "%{http_code}" \
-            -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
-            "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/pages/projects/${PROJECT_NAME}")
-          if [ "$STATUS" = "200" ]; then
-            echo "Cloudflare Pages project '${PROJECT_NAME}' already exists."
-          elif [ "$STATUS" = "404" ]; then
-            echo "Creating Cloudflare Pages project '${PROJECT_NAME}'..."
-            CREATE_STATUS=$(curl -s -o /tmp/cf_create.json -w "%{http_code}" \
-              -X POST \
-              -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
-              -H "Content-Type: application/json" \
-              -d "{\"name\":\"${PROJECT_NAME}\",\"production_branch\":\"main\"}" \
-              "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/pages/projects")
-            if [ "$CREATE_STATUS" != "200" ]; then
-              echo "Failed to create project (HTTP $CREATE_STATUS):"
-              cat /tmp/cf_create.json
-              exit 1
-            fi
-            echo "Created '${PROJECT_NAME}'."
-          else
-            echo "Unexpected response checking project (HTTP $STATUS):"
-            cat /tmp/cf_get.json
-            exit 1
-          fi
 
       - name: Deploy to Cloudflare Pages (prod)
         id: deploy
