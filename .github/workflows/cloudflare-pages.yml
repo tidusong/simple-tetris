@@ -1,0 +1,76 @@
+name: Cloudflare Pages CI/CD
+
+# Deploys the static Tetris app to two isolated Cloudflare Pages projects:
+#   - simple-tetris-test (GitHub Environment: test)
+#   - simple-tetris-prod (GitHub Environment: prod)
+# using environment-scoped CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets.
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  deployments: write
+
+jobs:
+  deploy-test:
+    runs-on: ubuntu-latest
+    name: Deploy App (test)
+    environment:
+      name: test
+      url: ${{ steps.deploy.outputs.deployment-url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare site content
+        run: |
+          mkdir -p dist
+          cp index.html dist/
+
+      - name: Determine deployment branch
+        id: branch
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "name=pr-${{ github.event.pull_request.number }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=main" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Deploy to Cloudflare Pages (test)
+        id: deploy
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=simple-tetris-test --branch=${{ steps.branch.outputs.name }}
+
+  deploy-prod:
+    needs: deploy-test
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    name: Deploy App (prod)
+    environment:
+      name: prod
+      url: ${{ steps.deploy.outputs.deployment-url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare site content
+        run: |
+          mkdir -p dist
+          cp index.html dist/
+
+      - name: Deploy to Cloudflare Pages (prod)
+        id: deploy
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=simple-tetris-prod --branch=main
