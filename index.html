@@ -115,10 +115,78 @@
     .controls strong {
       color: #cbd5e1;
     }
+
+    .passcode-card {
+      background: #1c1f2e;
+      border-radius: 14px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      padding: 28px 32px;
+      width: 320px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      text-align: center;
+    }
+
+    .passcode-subtitle {
+      font-size: 0.9rem;
+      color: #94a3b8;
+    }
+
+    .passcode-form {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .passcode-input {
+      background: #0d0f17;
+      border: 1px solid #2e334d;
+      border-radius: 8px;
+      color: #f8fafc;
+      font-size: 1.25rem;
+      letter-spacing: 6px;
+      padding: 10px 12px;
+      text-align: center;
+      outline: none;
+    }
+
+    .passcode-input:focus {
+      border-color: #38bdf8;
+    }
+
+    .passcode-error {
+      color: #f87171;
+      font-size: 0.85rem;
+      min-height: 1.1em;
+    }
+
+    .hidden {
+      display: none !important;
+    }
   </style>
 </head>
 <body>
-  <div class="game-container">
+  <div class="passcode-card" id="passcode-screen">
+    <h1>TETRIS</h1>
+    <p class="passcode-subtitle">Enter passcode to play</p>
+    <form class="passcode-form" id="passcode-form">
+      <input
+        type="password"
+        id="passcode-input"
+        class="passcode-input"
+        inputmode="numeric"
+        maxlength="4"
+        placeholder="••••"
+        autocomplete="off"
+        autofocus
+      />
+      <button type="submit">Unlock</button>
+    </form>
+    <div class="passcode-error" id="passcode-error"></div>
+  </div>
+
+  <div class="game-container hidden" id="game-container">
     <canvas id="board" width="300" height="600"></canvas>
 
     <div class="sidebar">
@@ -164,6 +232,14 @@
     const scoreEl = document.getElementById("score");
     const linesEl = document.getElementById("lines");
     const startBtn = document.getElementById("start-btn");
+    const passcodeScreen = document.getElementById("passcode-screen");
+    const passcodeForm = document.getElementById("passcode-form");
+    const passcodeInput = document.getElementById("passcode-input");
+    const passcodeError = document.getElementById("passcode-error");
+    const gameContainer = document.getElementById("game-container");
+
+    const PASSCODE = "4152";
+    let unlocked = false;
 
     const SHAPES = [
       [],
@@ -449,6 +525,7 @@
     }
 
     document.addEventListener("keydown", (e) => {
+      if (!unlocked) return;
       if (e.code === "KeyP" && !gameOver) {
         paused = !paused;
         return;
@@ -479,9 +556,22 @@
       }
     });
 
-    startBtn.addEventListener("click", startGame);
+    passcodeForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (passcodeInput.value.trim() === PASSCODE) {
+        unlocked = true;
+        passcodeError.textContent = "";
+        passcodeScreen.classList.add("hidden");
+        gameContainer.classList.remove("hidden");
+        startGame();
+      } else {
+        passcodeError.textContent = "Incorrect passcode. Try again.";
+        passcodeInput.value = "";
+        passcodeInput.focus();
+      }
+    });
 
-    startGame();
+    startBtn.addEventListener("click", startGame);
   </script>
 </body>
 </html>
